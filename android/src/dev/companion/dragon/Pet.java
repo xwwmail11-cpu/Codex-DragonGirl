@@ -13,7 +13,7 @@ public class Pet extends Service implements SharedPreferences.OnSharedPreference
     private WindowManager wm;
     private WindowManager.LayoutParams lp;
     private SharedPreferences prefs;
-    private ImageView pet;
+    private Portrait pet;
     private int width,height,originX,originY;
     private float downX,downY;
     private boolean moving,held;
@@ -34,20 +34,14 @@ public class Pet extends Service implements SharedPreferences.OnSharedPreference
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return; }
         prefs = getSharedPreferences("pet",0);
         wm = getSystemService(WindowManager.class);
-        int size = Home.dp(this,128);
+        int size = Home.dp(this,prefs.getInt("size",Portrait.DEFAULT));
         lp = new WindowManager.LayoutParams(size,size,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.LEFT;
-        pet = new ImageView(this);
+        pet = new Portrait(this);
+        pet.setIdle(prefs.getBoolean("idle",true));
         onSharedPreferenceChanged(prefs,"maro");
-        pet.setOnClickListener(v -> {
-            v.animate().cancel();
-            v.setScaleX(.92f);
-            v.setScaleY(.92f);
-            v.animate().scaleX(1).scaleY(1).setDuration(320)
-                .setInterpolator(new android.view.animation.OvershootInterpolator()).start();
-            Toast.makeText(this,prefs.getBoolean("maro",false) ? "喵～" : "我在呀！",Toast.LENGTH_SHORT).show();
-        });
+        pet.setOnClickListener(v -> pet.greet());
         pet.setOnTouchListener(this::touch);
         restore();
         try {
@@ -108,7 +102,13 @@ public class Pet extends Service implements SharedPreferences.OnSharedPreference
     }
 
     @Override public void onSharedPreferenceChanged(SharedPreferences p,String key) {
-        if ("maro".equals(key)) {
+        if ("size".equals(key)) {
+            lp.width = lp.height = Home.dp(this,p.getInt(key,Portrait.DEFAULT));
+            restore();
+            if (pet.isAttachedToWindow()) wm.updateViewLayout(pet,lp);
+        } else if ("idle".equals(key)) {
+            pet.setIdle(p.getBoolean(key,true));
+        } else if ("maro".equals(key)) {
             boolean maro = p.getBoolean(key,false);
             pet.setContentDescription(maro ? "Maro" : "龙娘");
             pet.setImageBitmap(Home.load(this,maro));

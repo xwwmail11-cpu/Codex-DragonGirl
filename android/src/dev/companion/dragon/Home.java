@@ -13,7 +13,7 @@ import java.io.*;
 
 public class Home extends Activity {
     private SharedPreferences prefs;
-    private ImageView portrait;
+    private Portrait portrait;
     private Button start;
     private TextView title;
     private LinearLayout panel;
@@ -74,12 +74,41 @@ public class Home extends Activity {
         panel.setPadding(pad,pad,pad,pad);
         scroll.addView(panel);
         setContentView(scroll);
-        label("DRAGON GIRL   /   01",13);
+        label("DRAGON GIRL   /   02",13);
         title = label("",26);
-        portrait = new ImageView(this);
-        panel.addView(portrait,-1,dp(this,224));
+        FrameLayout stage = new FrameLayout(this);
+        panel.addView(stage,-1,dp(this,156));
+        portrait = new Portrait(this);
+        portrait.setOnClickListener(v -> portrait.greet());
+        stage.addView(portrait,new FrameLayout.LayoutParams(1,1,Gravity.CENTER));
         refresh();
-        label("拖动换位置 · 轻点打招呼 · 长按收起",14);
+        label("拖动换位置 · 轻点送爱心 · 长按收起",14);
+        TextView caption = label("",15);
+        SeekBar slider = new SeekBar(this);
+        slider.setContentDescription("桌宠大小");
+        slider.setMax((Portrait.MAX-Portrait.MIN)/Portrait.STEP);
+        panel.addView(slider,-1,dp(this,48));
+        int initial = prefs.getInt("size", Portrait.DEFAULT);
+        slider.setProgress((initial-Portrait.MIN)/Portrait.STEP);
+        preview(initial,caption);
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar bar,int value,boolean user) {
+                int size = Portrait.MIN + value*Portrait.STEP;
+                preview(size,caption);
+                if (user) prefs.edit().putInt("size",size).apply();
+            }
+            public void onStartTrackingTouch(SeekBar bar) {}
+            public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        Switch idle = new Switch(this);
+        idle.setText("待机时轻轻浮动");
+        idle.setChecked(prefs.getBoolean("idle",true));
+        portrait.setIdle(idle.isChecked());
+        idle.setOnCheckedChangeListener((button,checked) -> {
+            portrait.setIdle(checked);
+            prefs.edit().putBoolean("idle",checked).apply();
+        });
+        panel.addView(idle,-1,dp(this,48));
         start = action("",true,v -> {
             if (!Settings.canDrawOverlays(this)) {
                 try {
@@ -100,6 +129,13 @@ public class Home extends Activity {
         });
         action("关闭桌宠",false,v -> stopService(new Intent(this,Pet.class)));
         label("仅在本机运行 · 无需联网\n原作  Hey、小怪兽",12);
+    }
+
+    private void preview(int size, TextView caption) {
+        caption.setText("桌宠大小   " + size + " dp");
+        ViewGroup.LayoutParams params = portrait.getLayoutParams();
+        params.width = params.height = dp(this,size);
+        portrait.setLayoutParams(params);
     }
 
     private void refresh() {
