@@ -39,6 +39,7 @@ public class Pet extends Service implements SharedPreferences.OnSharedPreference
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.LEFT;
         pet = new Portrait(this);
+        pet.setAutomatic(prefs.getBoolean("blink",true));
         pet.setIdle(prefs.getBoolean("idle",true));
         onSharedPreferenceChanged(prefs,"maro");
         pet.setOnClickListener(v -> pet.greet());
@@ -106,12 +107,13 @@ public class Pet extends Service implements SharedPreferences.OnSharedPreference
             lp.width = lp.height = Home.dp(this,p.getInt(key,Portrait.DEFAULT));
             restore();
             if (pet.isAttachedToWindow()) wm.updateViewLayout(pet,lp);
+        } else if ("blink".equals(key)) {
+            pet.setAutomatic(p.getBoolean(key,true));
         } else if ("idle".equals(key)) {
             pet.setIdle(p.getBoolean(key,true));
         } else if ("maro".equals(key)) {
             boolean maro = p.getBoolean(key,false);
-            pet.setContentDescription(maro ? "Maro" : "龙娘");
-            pet.setImageBitmap(Home.load(this,maro));
+            pet.setCharacter(maro);
         }
     }
 

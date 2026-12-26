@@ -74,7 +74,7 @@ public class Home extends Activity {
         panel.setPadding(pad,pad,pad,pad);
         scroll.addView(panel);
         setContentView(scroll);
-        label("DRAGON GIRL   /   02",13);
+        label("DRAGON GIRL   /   03",13);
         title = label("",26);
         FrameLayout stage = new FrameLayout(this);
         panel.addView(stage,-1,dp(this,156));
@@ -109,6 +109,15 @@ public class Home extends Activity {
             prefs.edit().putBoolean("idle",checked).apply();
         });
         panel.addView(idle,-1,dp(this,48));
+        Switch autoBlink = new Switch(this);
+        autoBlink.setText("龙娘随机眨眼");
+        autoBlink.setChecked(prefs.getBoolean("blink",true));
+        portrait.setAutomatic(autoBlink.isChecked());
+        autoBlink.setOnCheckedChangeListener((button,checked) -> {
+            portrait.setAutomatic(checked);
+            prefs.edit().putBoolean("blink",checked).apply();
+        });
+        panel.addView(autoBlink,-1,dp(this,48));
         start = action("",true,v -> {
             if (!Settings.canDrawOverlays(this)) {
                 try {
@@ -141,7 +150,7 @@ public class Home extends Activity {
     private void refresh() {
         boolean maro = prefs.getBoolean("maro",false);
         title.setText(maro ? "Maro" : "龙娘");
-        portrait.setImageBitmap(load(this,maro));
+        portrait.setCharacter(maro);
     }
 
     @Override protected void onResume() {

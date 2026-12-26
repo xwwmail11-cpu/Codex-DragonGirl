@@ -7,7 +7,44 @@ import android.widget.ImageView;
 
 final class Portrait extends ImageView {
     static final int MIN = 56, DEFAULT = 88, MAX = 144, STEP = 4;
-    private boolean idle;
+    private boolean idle, automatic, dragon;
+    private Bitmap eyes;
+    private final Blink blink = new Blink(SystemClock.uptimeMillis());
+    private final Paint layer = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Rect source = new Rect();
+    private final RectF target = new RectF(319,602,1037,876);
+    private final Path mask = new Path();
+
+    void setCharacter(boolean maro) {
+        dragon = !maro;
+        if (dragon && eyes == null) {
+            try (java.io.InputStream in = getContext().getAssets().open("eyes.webp")) {
+                eyes = BitmapFactory.decodeStream(in);
+            } catch (java.io.IOException ignored) {
+                // Keep the base portrait usable without the optional expression sheet.
+            }
+        }
+        setContentDescription(maro ? "Maro" : "龙娘");
+        setImageBitmap(Home.load(getContext(),maro));
+    }
+
+    void setAutomatic(boolean enabled) {
+        automatic = enabled;
+        invalidate();
+    }
+
+    private void drawEyes(Canvas canvas,int frame) {
+        // Map the first atlas row onto the 1330 x 1182 original, inside FIT_CENTER.
+        float scale = Math.min(getWidth()/1330f,getHeight()/1182f);
+        canvas.save();
+        canvas.translate((getWidth()-1330*scale)/2,(getHeight()-1182*scale)/2);
+        canvas.scale(scale,scale);
+        canvas.clipPath(mask);
+        int x = frame == 1 ? 718 : 0;
+        source.set(x,0,x+718,274);
+        canvas.drawBitmap(eyes,source,target,layer);
+        canvas.restore();
+    }
     private long tapped = -2000;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path heart = new Path();
@@ -15,6 +52,8 @@ final class Portrait extends ImageView {
 
     Portrait(Context context) {
         super(context);
+        mask.addRoundRect(335,618,605,833,20,20,Path.Direction.CW);
+        mask.addRoundRect(715,634,1008,859,20,20,Path.Direction.CW);
         heart.moveTo(0, .96f);
         heart.cubicTo(-2f,-.4f,-.58f,-1.46f,0,-.57f);
         heart.cubicTo(.58f,-1.46f,2f,-.4f,0,.96f);
@@ -28,6 +67,7 @@ final class Portrait extends ImageView {
 
     void greet() {
         tapped = SystemClock.uptimeMillis();
+        if (dragon) blink.tap(tapped);
         invalidate();
     }
 
@@ -41,6 +81,8 @@ final class Portrait extends ImageView {
         canvas.translate(0, -h * (bob + hop));
         canvas.scale(.975f,.975f,w/2,h);
         super.onDraw(canvas);
+        int frame = dragon && eyes != null ? blink.frame(now,automatic) : 0;
+        if (frame != 0) drawEyes(canvas,frame);
         canvas.restore();
         removeCallbacks(redraw);
         if (elapsed < 1050) {
@@ -57,8 +99,10 @@ final class Portrait extends ImageView {
                 canvas.restore();
             }
             postInvalidateOnAnimation();
-        } else if (idle && isShown()) {
-            postDelayed(redraw, 65);
+        } else if (isShown()) {
+            if (frame != 0) postDelayed(redraw, 25);
+            else if (idle) postDelayed(redraw, 65);
+            else if (dragon && automatic && eyes != null) postDelayed(redraw,blink.delay(now));
         }
     }
 

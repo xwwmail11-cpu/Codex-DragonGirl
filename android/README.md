@@ -1,4 +1,4 @@
-# 龙娘桌宠 Android 0.2.0
+# 龙娘桌宠 Android 0.3.0
 
 这是 Codex-DragonGirl 的安卓原型，原作 Hey、小怪兽。将 android 与 .github 目录放在原仓库根目录，保留原有文件。构建从 assets/characters 读取 codex-dragon-girl.png 与 maro/idle.png。源码包不附原图，不改变素材权利。请先确认素材授权再分发。
 
@@ -20,3 +20,7 @@ Android 8 及以上打开应用，点「去设置中允许悬浮窗」，选择�
 ## 0.2 更新
 
 默认 88 dp，范围 56–144 dp，旧版为 128 dp。拖动滑块可实时预览并同步到悬浮窗。轻点触发爱心，关闭轻微浮动可减少待机绘制。角色、尺寸、相对位置、浮动偏好均存于本机。
+
+## 0.3 更新
+
+龙娘使用原项目 codex-dragon-girl-prayer-eyes.webp 的上排图层。待机随机眨眼，轻点闭眼，连续轻点会延长闭眼时间。可单独关闭自动眨眼。Maro 保留爱心反馈。

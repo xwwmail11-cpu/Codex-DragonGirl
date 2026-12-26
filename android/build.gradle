@@ -4,12 +4,13 @@ plugins {
 
 def portraits = tasks.register('stagePortraits', Sync) {
     from('../assets/characters') {
-        include 'codex-dragon-girl.png', 'maro/idle.png'
-        eachFile { f -> f.path = f.name == 'idle.png' ? 'maro.png' : 'dragon.png' }
+        include 'codex-dragon-girl-prayer-eyes.webp', 'codex-dragon-girl.png', 'maro/idle.png'
+        eachFile { f -> f.path = f.name.endsWith('.webp') ? 'eyes.webp' : f.name == 'idle.png' ? 'maro.png' : 'dragon.png' }
         includeEmptyDirs = false
     }
     into layout.buildDirectory.dir('portraits')
     doLast {
+        if (!new File(destinationDir, 'eyes.webp').exists()) throw new GradleException('Missing eyes.webp')
         ['dragon.png','maro.png'].each { name ->
             def image = new File(destinationDir, name)
             if (!image.exists() || javax.imageio.ImageIO.read(image) == null)
@@ -24,8 +25,8 @@ android {
         applicationId 'dev.companion.dragon'
         minSdk 26
         targetSdk 35
-        versionCode 2
-        versionName '0.2.0'
+        versionCode 3
+        versionName '0.3.0'
     }
     sourceSets.main {
         manifest.srcFile 'AndroidManifest.xml'
