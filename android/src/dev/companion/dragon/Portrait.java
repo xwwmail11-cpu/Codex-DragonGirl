@@ -70,6 +70,9 @@ final class Portrait extends ImageView {
         canvas.translate((getWidth()-1330*scale)/2,(getHeight()-1182*scale)/2);
         canvas.scale(scale,scale);
         canvas.clipPath(mask);
+        // A playful wink on the third tap, normal blinks always use both eyes.
+        if (mood==3 && SystemClock.uptimeMillis()-tapped<1150)
+            canvas.clipRect(319,602,665,876);
         int x = frame == 1 ? 718 : 0;
         source.set(x,0,x+718,274);
         canvas.drawBitmap(eyes,source,target,layer);

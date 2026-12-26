@@ -3,6 +3,15 @@ package dev.companion.dragon;
 public class PositionTest {
     public static void main(String[] args) {
         int cases = 0;
+        if(Bond.awake(7)||!Bond.awake(8)||!Bond.awake(21)||Bond.awake(22)) throw new AssertionError();
+        for(int k=0;k<Bond.GOALS.length;k++) if(Bond.level(Bond.GOALS[k])!=k) throw new AssertionError();
+        for(int flags=0;flags<32;flags++) for(int size=56;size<=144;size+=4) {
+            int[] data={12,34,size,0,10000,flags};
+            if(!java.util.Arrays.equals(data,Bond.unpack(Bond.pack(data)))) throw new AssertionError();
+        }
+        for(String bad:new String[]{"","DG1-1-2-89-0-0-0","DG1-1-2-88-0-0-32","DG1-1-2-88-10001-0-1"}) {
+            try { Bond.unpack(bad); throw new AssertionError(); } catch(IllegalArgumentException ok) {}
+        }
         Reaction r = new Reaction();
         if (r.tap(0)!=1 || r.tap(200)!=2 || r.tap(300)!=3 || r.tap(1200)!=1) throw new AssertionError();
         for(int y=0;y<=912;y++){

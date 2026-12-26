@@ -15,7 +15,10 @@ public class Home extends Activity {
     private SharedPreferences prefs;
     private Portrait portrait;
     private Button start;
-    private TextView title;
+    private TextView title, bond;
+    private final SharedPreferences.OnSharedPreferenceChangeListener updates = (p,k) -> {
+        if (bond!=null) bond.setText(Bond.summary(Memory.count(p)));
+    };
     private LinearLayout panel;
 
     static int dp(Context c, int n) {
@@ -74,8 +77,9 @@ public class Home extends Activity {
         panel.setPadding(pad,pad,pad,pad);
         scroll.addView(panel);
         setContentView(scroll);
-        label("DRAGON GIRL   /   04",13);
+        label("DRAGON GIRL   /   05",13);
         title = label("",26);
+        bond = label("",14);
         FrameLayout stage = new FrameLayout(this);
         panel.addView(stage,-1,dp(this,156));
         portrait = new Portrait(this);
@@ -84,7 +88,7 @@ public class Home extends Activity {
                 portrait.look(e.getX()/v.getWidth()*2-1,e.getY()/v.getHeight()*2-1);
             return false;
         });
-        portrait.setOnClickListener(v -> portrait.greet());
+        portrait.setOnClickListener(v -> Memory.record(prefs,portrait.greet()));
         stage.addView(portrait,new FrameLayout.LayoutParams(1,1,Gravity.CENTER));
         refresh();
         label("拖动换位置 · 轻点送爱心 · 长按收起",14);
@@ -140,14 +144,50 @@ public class Home extends Activity {
         Switch speech = new Switch(this);
         speech.setText("轻点桌宠显示对话气泡");
         speech.setChecked(prefs.getBoolean("speech",true));
-        speech.setOnCheckedChangeListener((v,checked) -> prefs.edit().putBoolean("speech",checked).apply());
         panel.addView(speech,-1,dp(this,48));
+        Switch hello = new Switch(this);
+        hello.setText("主动问候 · 08:00–22:00");
+        hello.setChecked(prefs.getBoolean("hello",true));
+        hello.setEnabled(speech.isChecked());
+        speech.setOnCheckedChangeListener((v,checked) -> {
+            hello.setEnabled(checked);
+            prefs.edit().putBoolean("speech",checked).apply();
+        });
+        hello.setOnCheckedChangeListener((v,checked) -> prefs.edit().putBoolean("hello",checked).apply());
+        panel.addView(hello,-1,dp(this,48));
         action("切换角色",false,v -> {
             prefs.edit().putBoolean("maro",!prefs.getBoolean("maro",false)).apply();
             refresh();
         });
         action("关闭桌宠",false,v -> stopService(new Intent(this,Pet.class)));
+        action("复制存档码",false,v -> {
+            getSystemService(ClipboardManager.class).setPrimaryClip(
+                ClipData.newPlainText("龙娘桌宠",Memory.encode(prefs)));
+            Toast.makeText(this,"已复制，请粘贴到备忘录保存",Toast.LENGTH_LONG).show();
+        });
+        action("从存档码恢复",false,v -> importSave());
         label("仅在本机运行 · 无需联网\n原作  Hey、小怪兽",12);
+    }
+
+    private void importSave() {
+        EditText input = new EditText(this);
+        input.setHint("粘贴 DG1 开头的存档码");
+        input.setSingleLine();
+        new android.app.AlertDialog.Builder(this).setTitle("导入存档").setView(input)
+            .setNegativeButton("取消",null).setPositiveButton("检查",(d,w) -> {
+                try {
+                    int[] data=Bond.unpack(input.getText().toString());
+                    new android.app.AlertDialog.Builder(this).setTitle("覆盖本机记录和设置？")
+                        .setMessage("龙娘 "+data[0]+" 次 · Maro "+data[1]+" 次，尺寸 "+data[2]+" dp。恢复后请重新显示桌宠。")
+                        .setNegativeButton("取消",null).setPositiveButton("恢复",(dialog,which) -> {
+                            stopService(new Intent(this,Pet.class));
+                            Memory.restore(prefs,data);
+                            recreate();
+                        }).show();
+                } catch (IllegalArgumentException error) {
+                    Toast.makeText(this,"存档码格式错误，原记录未改变",Toast.LENGTH_LONG).show();
+                }
+            }).show();
     }
 
     private void preview(int size, TextView caption) {
@@ -160,11 +200,19 @@ public class Home extends Activity {
     private void refresh() {
         boolean maro = prefs.getBoolean("maro",false);
         title.setText(maro ? "Maro" : "龙娘");
+        bond.setText(Bond.summary(Memory.count(prefs)));
         portrait.setCharacter(maro);
+    }
+
+    @Override protected void onPause() {
+        prefs.unregisterOnSharedPreferenceChangeListener(updates);
+        super.onPause();
     }
 
     @Override protected void onResume() {
         super.onResume();
+        prefs.registerOnSharedPreferenceChangeListener(updates);
+        bond.setText(Bond.summary(Memory.count(prefs)));
         start.setText(Settings.canDrawOverlays(this) ? "显示桌宠" : "去设置中允许悬浮窗");
     }
 }

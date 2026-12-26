@@ -15,6 +15,25 @@ public class Pet extends Service implements SharedPreferences.OnSharedPreference
     private SharedPreferences prefs;
     private Portrait pet;
     private Speech speech;
+    private int turn;
+    private final Runnable greeting = new Runnable() {
+        @Override public void run() {
+            int hour = java.time.LocalTime.now().getHour();
+            if (Bond.awake(hour) && getSystemService(PowerManager.class).isInteractive()
+                    && !getSystemService(KeyguardManager.class).isKeyguardLocked()
+                    && pet.isShown() && Settings.canDrawOverlays(Pet.this)) {
+                speech.show(Bond.hello(prefs.getBoolean("maro",false),hour,Memory.count(prefs),turn++),
+                    lp,width,height);
+            }
+            scheduleGreeting(30*60_000L);
+        }
+    };
+
+    private void scheduleGreeting(long delay) {
+        pet.removeCallbacks(greeting);
+        if (prefs.getBoolean("hello",true) && prefs.getBoolean("speech",true))
+            pet.postDelayed(greeting,delay);
+    }
     private int width,height,originX,originY;
     private float downX,downY;
     private boolean moving,held;
@@ -45,7 +64,7 @@ public class Pet extends Service implements SharedPreferences.OnSharedPreference
         onSharedPreferenceChanged(prefs,"maro");
         speech = new Speech(this,wm);
         pet.setOnClickListener(v -> {
-            String message = pet.greet();
+            String message = Memory.record(prefs, pet.greet());
             if (prefs.getBoolean("speech",true)) speech.show(message,lp,width,height);
         });
         pet.setOnTouchListener(this::touch);
@@ -53,6 +72,7 @@ public class Pet extends Service implements SharedPreferences.OnSharedPreference
         try {
             wm.addView(pet,lp);
             prefs.registerOnSharedPreferenceChangeListener(this);
+            scheduleGreeting(8000);
         } catch (WindowManager.BadTokenException | SecurityException e) {
             Toast.makeText(this,"悬浮窗未能启动，请检查权限",Toast.LENGTH_LONG).show();
             stopSelf();
@@ -71,6 +91,7 @@ public class Pet extends Service implements SharedPreferences.OnSharedPreference
     private boolean touch(View v, MotionEvent e) {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                pet.removeCallbacks(greeting);
                 speech.hide();
                 pet.look(e.getX()/v.getWidth()*2-1,e.getY()/v.getHeight()*2-1);
                 downX = e.getRawX(); downY = e.getRawY();
@@ -89,12 +110,14 @@ public class Pet extends Service implements SharedPreferences.OnSharedPreference
                 wm.updateViewLayout(v,lp);
                 break;
             case MotionEvent.ACTION_UP:
+                scheduleGreeting(30*60_000L);
                 v.removeCallbacks(hold);
                 if (moving) prefs.edit().putFloat("x",Position.save(lp.x,width,lp.width))
                     .putFloat("y",Position.save(lp.y,height,lp.height)).apply();
                 else if (!held) v.performClick();
                 break;
             case MotionEvent.ACTION_CANCEL:
+                scheduleGreeting(30*60_000L);
                 v.removeCallbacks(hold);
                 break;
         }
@@ -112,6 +135,8 @@ public class Pet extends Service implements SharedPreferences.OnSharedPreference
     }
 
     @Override public void onSharedPreferenceChanged(SharedPreferences p,String key) {
+        if ("catCount".equals(key) || "dragonCount".equals(key)) return;
+        if ("hello".equals(key) || "speech".equals(key)) scheduleGreeting(8000);
         if (speech != null && !"x".equals(key) && !"y".equals(key)) speech.hide();
         if ("size".equals(key)) {
             lp.width = lp.height = Home.dp(this,p.getInt(key,Portrait.DEFAULT));
@@ -136,6 +161,7 @@ public class Pet extends Service implements SharedPreferences.OnSharedPreference
         if (speech != null) speech.hide();
         if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(this);
         if (pet != null) {
+            pet.removeCallbacks(greeting);
             pet.removeCallbacks(hold);
             if (pet.getParent() != null) wm.removeView(pet);
         }
