@@ -1,0 +1,131 @@
+package dev.companion.dragon;
+
+import android.app.*;
+import android.content.*;
+import android.content.res.Configuration;
+import android.graphics.*;
+import android.os.*;
+import android.provider.Settings;
+import android.view.*;
+import android.widget.*;
+
+public class Pet extends Service implements SharedPreferences.OnSharedPreferenceChangeListener {
+    private WindowManager wm;
+    private WindowManager.LayoutParams lp;
+    private SharedPreferences prefs;
+    private ImageView pet;
+    private int width,height,originX,originY;
+    private float downX,downY;
+    private boolean moving,held;
+    private final Runnable hold = () -> { held = true; stopSelf(); };
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel("pet","桌宠运行状态",NotificationManager.IMPORTANCE_LOW));
+        PendingIntent home = PendingIntent.getActivity(this,0,new Intent(this,Home.class),PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent stop = PendingIntent.getService(this,1,new Intent(this,Pet.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
+        startForeground(1,new Notification.Builder(this,"pet")
+            .setSmallIcon(android.R.drawable.btn_star_big_on).setContentTitle("桌宠陪伴中")
+            .setContentText("点击打开设置，长按角色也可关闭").setContentIntent(home)
+            .setOngoing(true).addAction(new Notification.Action.Builder((android.graphics.drawable.Icon)null,"关闭",stop).build()).build());
+        if (!Settings.canDrawOverlays(this)) { stopSelf(); return; }
+        prefs = getSharedPreferences("pet",0);
+        wm = getSystemService(WindowManager.class);
+        int size = Home.dp(this,128);
+        lp = new WindowManager.LayoutParams(size,size,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | Gravity.LEFT;
+        pet = new ImageView(this);
+        onSharedPreferenceChanged(prefs,"maro");
+        pet.setOnClickListener(v -> {
+            v.animate().cancel();
+            v.setScaleX(.92f);
+            v.setScaleY(.92f);
+            v.animate().scaleX(1).scaleY(1).setDuration(320)
+                .setInterpolator(new android.view.animation.OvershootInterpolator()).start();
+            Toast.makeText(this,prefs.getBoolean("maro",false) ? "喵～" : "我在呀！",Toast.LENGTH_SHORT).show();
+        });
+        pet.setOnTouchListener(this::touch);
+        restore();
+        try {
+            wm.addView(pet,lp);
+            prefs.registerOnSharedPreferenceChangeListener(this);
+        } catch (WindowManager.BadTokenException | SecurityException e) {
+            Toast.makeText(this,"悬浮窗未能启动，请检查权限",Toast.LENGTH_LONG).show();
+            stopSelf();
+        }
+    }
+
+    private void restore() {
+        Point p = new Point();
+        wm.getDefaultDisplay().getSize(p);
+        width = p.x;
+        height = p.y;
+        lp.x = Position.restore(prefs.getFloat("x",.94f),width,lp.width);
+        lp.y = Position.restore(prefs.getFloat("y",.58f),height,lp.height);
+    }
+
+    private boolean touch(View v, MotionEvent e) {
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                downX = e.getRawX(); downY = e.getRawY();
+                originX = lp.x; originY = lp.y;
+                moving = held = false;
+                v.postDelayed(hold,750);
+                break;
+            case MotionEvent.ACTION_MOVE:
+                float dx = e.getRawX()-downX, dy = e.getRawY()-downY;
+                if (!moving && Math.hypot(dx,dy) <= ViewConfiguration.get(this).getScaledTouchSlop()) break;
+                moving = true;
+                v.removeCallbacks(hold);
+                lp.x = Position.clamp(originX+Math.round(dx),width,lp.width);
+                lp.y = Position.clamp(originY+Math.round(dy),height,lp.height);
+                wm.updateViewLayout(v,lp);
+                break;
+            case MotionEvent.ACTION_UP:
+                v.removeCallbacks(hold);
+                if (moving) prefs.edit().putFloat("x",Position.save(lp.x,width,lp.width))
+                    .putFloat("y",Position.save(lp.y,height,lp.height)).apply();
+                else if (!held) v.performClick();
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                v.removeCallbacks(hold);
+                break;
+        }
+        return true;
+    }
+
+    @Override public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        if (pet != null && pet.isAttachedToWindow()) {
+            pet.removeCallbacks(hold);
+            restore();
+            wm.updateViewLayout(pet,lp);
+        }
+    }
+
+    @Override public void onSharedPreferenceChanged(SharedPreferences p,String key) {
+        if ("maro".equals(key)) {
+            boolean maro = p.getBoolean(key,false);
+            pet.setContentDescription(maro ? "Maro" : "龙娘");
+            pet.setImageBitmap(Home.load(this,maro));
+        }
+    }
+
+    @Override public int onStartCommand(Intent i,int flags,int id) {
+        if (i != null && "stop".equals(i.getAction())) stopSelf();
+        return START_NOT_STICKY;
+    }
+
+    @Override public void onDestroy() {
+        if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(this);
+        if (pet != null) {
+            pet.removeCallbacks(hold);
+            if (pet.getParent() != null) wm.removeView(pet);
+        }
+        super.onDestroy();
+    }
+}

@@ -1,0 +1,36 @@
+plugins {
+    id 'com.android.application' version '8.7.3'
+}
+
+def portraits = tasks.register('stagePortraits', Sync) {
+    from('../assets/characters') {
+        include 'codex-dragon-girl.png', 'maro/idle.png'
+        eachFile { f -> f.path = f.name == 'idle.png' ? 'maro.png' : 'dragon.png' }
+        includeEmptyDirs = false
+    }
+    into layout.buildDirectory.dir('portraits')
+    doLast {
+        ['dragon.png','maro.png'].each { name ->
+            def image = new File(destinationDir, name)
+            if (!image.exists() || javax.imageio.ImageIO.read(image) == null)
+                throw new GradleException("Missing or invalid image: $name")
+        }
+    }
+}
+android {
+    namespace 'dev.companion.dragon'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'dev.companion.dragon'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+    }
+    sourceSets.main {
+        manifest.srcFile 'AndroidManifest.xml'
+        java.srcDirs = ['src']
+        assets.srcDirs = [layout.buildDirectory.dir('portraits').get().asFile]
+    }
+}
+tasks.named('preBuild').configure { dependsOn portraits }
