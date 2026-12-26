@@ -3,6 +3,12 @@ package dev.companion.dragon;
 public class PositionTest {
     public static void main(String[] args) {
         int cases = 0;
+        Reaction r = new Reaction();
+        if (r.tap(0)!=1 || r.tap(200)!=2 || r.tap(300)!=3 || r.tap(1200)!=1) throw new AssertionError();
+        for(int y=0;y<=912;y++){
+            int top=Reaction.bubbleTop(y,88,1000,40,5);
+            if(top<0 || top+40>1000 || (top<y+88 && top+40>y)) throw new AssertionError();
+        }
         Blink blink = new Blink(0);
         if (blink.frame(1599,true)!=0 || blink.frame(1600,true)!=1 || blink.frame(1660,true)!=2 || blink.frame(1750,true)!=1 || blink.frame(1805,true)!=0) throw new AssertionError();
         if (blink.frame(9000,false)!=0) throw new AssertionError();

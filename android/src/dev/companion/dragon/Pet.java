@@ -14,6 +14,7 @@ public class Pet extends Service implements SharedPreferences.OnSharedPreference
     private WindowManager.LayoutParams lp;
     private SharedPreferences prefs;
     private Portrait pet;
+    private Speech speech;
     private int width,height,originX,originY;
     private float downX,downY;
     private boolean moving,held;
@@ -42,7 +43,11 @@ public class Pet extends Service implements SharedPreferences.OnSharedPreference
         pet.setAutomatic(prefs.getBoolean("blink",true));
         pet.setIdle(prefs.getBoolean("idle",true));
         onSharedPreferenceChanged(prefs,"maro");
-        pet.setOnClickListener(v -> pet.greet());
+        speech = new Speech(this,wm);
+        pet.setOnClickListener(v -> {
+            String message = pet.greet();
+            if (prefs.getBoolean("speech",true)) speech.show(message,lp,width,height);
+        });
         pet.setOnTouchListener(this::touch);
         restore();
         try {
@@ -66,6 +71,8 @@ public class Pet extends Service implements SharedPreferences.OnSharedPreference
     private boolean touch(View v, MotionEvent e) {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                speech.hide();
+                pet.look(e.getX()/v.getWidth()*2-1,e.getY()/v.getHeight()*2-1);
                 downX = e.getRawX(); downY = e.getRawY();
                 originX = lp.x; originY = lp.y;
                 moving = held = false;
@@ -74,6 +81,7 @@ public class Pet extends Service implements SharedPreferences.OnSharedPreference
             case MotionEvent.ACTION_MOVE:
                 float dx = e.getRawX()-downX, dy = e.getRawY()-downY;
                 if (!moving && Math.hypot(dx,dy) <= ViewConfiguration.get(this).getScaledTouchSlop()) break;
+                pet.look(dx/v.getWidth()*2,dy/v.getHeight()*2);
                 moving = true;
                 v.removeCallbacks(hold);
                 lp.x = Position.clamp(originX+Math.round(dx),width,lp.width);
@@ -97,12 +105,14 @@ public class Pet extends Service implements SharedPreferences.OnSharedPreference
         super.onConfigurationChanged(c);
         if (pet != null && pet.isAttachedToWindow()) {
             pet.removeCallbacks(hold);
+            speech.hide();
             restore();
             wm.updateViewLayout(pet,lp);
         }
     }
 
     @Override public void onSharedPreferenceChanged(SharedPreferences p,String key) {
+        if (speech != null && !"x".equals(key) && !"y".equals(key)) speech.hide();
         if ("size".equals(key)) {
             lp.width = lp.height = Home.dp(this,p.getInt(key,Portrait.DEFAULT));
             restore();
@@ -123,6 +133,7 @@ public class Pet extends Service implements SharedPreferences.OnSharedPreference
     }
 
     @Override public void onDestroy() {
+        if (speech != null) speech.hide();
         if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(this);
         if (pet != null) {
             pet.removeCallbacks(hold);

@@ -8,7 +8,33 @@ import android.widget.ImageView;
 final class Portrait extends ImageView {
     static final int MIN = 56, DEFAULT = 88, MAX = 144, STEP = 4;
     private boolean idle, automatic, dragon;
-    private Bitmap eyes;
+    private Bitmap eyes, base;
+    private Reaction reaction = new Reaction();
+    private int mood;
+    private float lookX, lookY;
+    private long lookingUntil;
+    private final Path irises = new Path();
+
+    void look(float x,float y) {
+        if (!dragon) return;
+        lookX = Math.max(-1,Math.min(1,x));
+        lookY = Math.max(-1,Math.min(1,y));
+        lookingUntil = SystemClock.uptimeMillis()+850;
+        invalidate();
+    }
+
+    private void gaze(Canvas canvas,float amount) {
+        if (base == null) return;
+        float scale = Math.min(getWidth()/1330f,getHeight()/1182f);
+        canvas.save();
+        canvas.translate((getWidth()-1330*scale)/2,(getHeight()-1182*scale)/2);
+        canvas.scale(scale,scale);
+        canvas.clipPath(irises);
+        canvas.translate(lookX*amount*14,lookY*amount*8);
+        canvas.scale(1330f/base.getWidth(),1182f/base.getHeight());
+        canvas.drawBitmap(base,0,0,layer);
+        canvas.restore();
+    }
     private final Blink blink = new Blink(SystemClock.uptimeMillis());
     private final Paint layer = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Rect source = new Rect();
@@ -25,7 +51,11 @@ final class Portrait extends ImageView {
             }
         }
         setContentDescription(maro ? "Maro" : "龙娘");
-        setImageBitmap(Home.load(getContext(),maro));
+        base = Home.load(getContext(),maro);
+        setImageBitmap(base);
+        reaction = new Reaction();
+        lookingUntil = 0;
+        tapped = -2000;
     }
 
     void setAutomatic(boolean enabled) {
@@ -52,6 +82,8 @@ final class Portrait extends ImageView {
 
     Portrait(Context context) {
         super(context);
+        irises.addOval(428,669,554,791,Path.Direction.CW);
+        irises.addOval(763,699,903,822,Path.Direction.CW);
         mask.addRoundRect(335,618,605,833,20,20,Path.Direction.CW);
         mask.addRoundRect(715,634,1008,859,20,20,Path.Direction.CW);
         heart.moveTo(0, .96f);
@@ -65,10 +97,15 @@ final class Portrait extends ImageView {
         invalidate();
     }
 
-    void greet() {
+    String greet() {
         tapped = SystemClock.uptimeMillis();
-        if (dragon) blink.tap(tapped);
+        mood = reaction.tap(tapped);
+        if (dragon) {
+            blink.tap(tapped);
+            lookingUntil = tapped + 1560;
+        }
         invalidate();
+        return reaction.line(!dragon);
     }
 
     @Override protected void onDraw(Canvas canvas) {
@@ -80,9 +117,18 @@ final class Portrait extends ImageView {
         canvas.save();
         canvas.translate(0, -h * (bob + hop));
         canvas.scale(.975f,.975f,w/2,h);
+        if (mood == 3 && elapsed < 820)
+            canvas.rotate((float)(6*Math.sin(elapsed*Math.PI/205)*(1-elapsed/820)),w/2,h*.72f);
         super.onDraw(canvas);
         int frame = dragon && eyes != null ? blink.frame(now,automatic) : 0;
         if (frame != 0) drawEyes(canvas,frame);
+        else if (dragon && now < lookingUntil) gaze(canvas,Math.min(1f,(lookingUntil-now)/280f));
+        if (dragon && mood >= 2 && elapsed < 1250) {
+            paint.setColor(0xffff6688);
+            paint.setAlpha((int)(100*Math.sin(Math.PI*elapsed/1250)));
+            canvas.drawOval(w*.252f,h*.655f,w*.372f,h*.712f,paint);
+            canvas.drawOval(w*.619f,h*.679f,w*.739f,h*.736f,paint);
+        }
         canvas.restore();
         removeCallbacks(redraw);
         if (elapsed < 1050) {
@@ -100,7 +146,7 @@ final class Portrait extends ImageView {
             }
             postInvalidateOnAnimation();
         } else if (isShown()) {
-            if (frame != 0) postDelayed(redraw, 25);
+            if (frame != 0 || now < lookingUntil) postDelayed(redraw, 25);
             else if (idle) postDelayed(redraw, 65);
             else if (dragon && automatic && eyes != null) postDelayed(redraw,blink.delay(now));
         }

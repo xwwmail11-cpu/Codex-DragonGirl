@@ -74,11 +74,16 @@ public class Home extends Activity {
         panel.setPadding(pad,pad,pad,pad);
         scroll.addView(panel);
         setContentView(scroll);
-        label("DRAGON GIRL   /   03",13);
+        label("DRAGON GIRL   /   04",13);
         title = label("",26);
         FrameLayout stage = new FrameLayout(this);
         panel.addView(stage,-1,dp(this,156));
         portrait = new Portrait(this);
+        portrait.setOnTouchListener((v,e) -> {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN || e.getActionMasked() == MotionEvent.ACTION_MOVE)
+                portrait.look(e.getX()/v.getWidth()*2-1,e.getY()/v.getHeight()*2-1);
+            return false;
+        });
         portrait.setOnClickListener(v -> portrait.greet());
         stage.addView(portrait,new FrameLayout.LayoutParams(1,1,Gravity.CENTER));
         refresh();
@@ -132,6 +137,11 @@ public class Home extends Activity {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0)
                 requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);
         });
+        Switch speech = new Switch(this);
+        speech.setText("轻点桌宠显示对话气泡");
+        speech.setChecked(prefs.getBoolean("speech",true));
+        speech.setOnCheckedChangeListener((v,checked) -> prefs.edit().putBoolean("speech",checked).apply());
+        panel.addView(speech,-1,dp(this,48));
         action("切换角色",false,v -> {
             prefs.edit().putBoolean("maro",!prefs.getBoolean("maro",false)).apply();
             refresh();
